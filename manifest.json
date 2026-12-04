@@ -22,7 +22,19 @@
       "purpose": "maskable"
     },
     {
-      "src": "icons/icon-512-splash.png",
+      "src": "icons/favicon-64.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-desktop-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-desktop-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

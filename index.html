@@ -73,7 +73,7 @@
 
   <!-- WYSIWYG Editor Modal -->
   <div class="modal-backdrop" id="editorBackdrop" hidden>
-    <div class="editor-modal" role="dialog" aria-modal="true" aria-label="노트 편집">
+    <div class="editor-modal" id="editorModal" role="dialog" aria-modal="true" aria-label="노트 편집">
       <div class="editor-header">
         <div class="editor-header-left">
           <select id="editorCategory" class="cat-select" aria-label="분류"></select>
@@ -85,6 +85,7 @@
         <div class="editor-header-right">
           <button class="ghost-btn danger" id="editorDeleteBtn" hidden>삭제</button>
           <button class="primary-btn" id="editorSaveBtn">저장</button>
+          <button class="icon-btn desktop-only" id="editorFullscreenBtn" title="전체화면 전환" aria-label="전체화면 전환">⛶</button>
           <button class="icon-btn" id="editorCloseBtn" aria-label="닫기">✕</button>
         </div>
       </div>
@@ -96,13 +97,14 @@
       <!-- Formatting + Logic Symbol Toolbar -->
       <div class="editor-toolbar" id="editorToolbar">
         <div class="toolbar-group">
-          <button type="button" class="tb-btn" data-action="subhead" title="소제목 (세로 바)">소제목</button>
-          <button type="button" class="tb-btn hl-btn" data-action="highlight" title="강조 (굵게 + 배경 하이라이트)">강조</button>
-          <button type="button" class="tb-btn" data-action="underline" title="밑줄">밑줄</button>
-          <button type="button" class="tb-btn" data-action="bullet" title="목록">• 목록</button>
-          <button type="button" class="tb-btn" data-action="subbullet" title="하위목록 (Tab)">↳ 하위</button>
-          <button type="button" class="tb-btn" data-action="ordered" title="번호목록">1. 번호</button>
+          <button type="button" class="tb-btn" data-action="subhead" title="소제목 (## + Space)">소제목</button>
+          <button type="button" class="tb-btn hl-btn" data-action="highlight" title="강조 (Ctrl+B)">강조</button>
+          <button type="button" class="tb-btn" data-action="underline" title="밑줄 (Ctrl+U)">밑줄</button>
+          <button type="button" class="tb-btn" data-action="bullet" title="목록 (- + Space)">• 목록</button>
+          <button type="button" class="tb-btn" data-action="subbullet" title="하위목록 (공백 + - + Space 또는 Tab)">↳ 하위</button>
+          <button type="button" class="tb-btn" data-action="ordered" title="번호목록 (1. + Space)">1. 번호</button>
           <button type="button" class="tb-btn" data-action="table" title="표 삽입">표</button>
+          <button type="button" class="tb-btn" data-action="md-paste" title="마크다운 텍스트를 서식으로 변환해 붙여넣기">MD 붙여넣기</button>
         </div>
         <div class="toolbar-divider"></div>
         <div class="toolbar-group logic-group" aria-label="논리 기호">
@@ -137,6 +139,19 @@
       <div class="mini-modal-actions">
         <button class="ghost-btn" id="tableCancelBtn">취소</button>
         <button class="primary-btn" id="tableConfirmBtn">삽입</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Markdown Paste Mini Modal -->
+  <div class="mini-modal-backdrop" id="mdModalBackdrop" hidden>
+    <div class="mini-modal md-modal" role="dialog" aria-modal="true" aria-label="마크다운 붙여넣기">
+      <div class="mini-modal-title">마크다운 붙여넣기</div>
+      <p class="md-modal-desc">마크다운 텍스트(## 소제목, **강조**, 목록, 표 등)를 붙여넣으면 서식이 자동 적용됩니다.</p>
+      <textarea id="mdPasteInput" class="md-paste-textarea" placeholder="여기에 마크다운 내용을 붙여넣으세요... (Ctrl+Enter로 바로 삽입)"></textarea>
+      <div class="mini-modal-actions">
+        <button class="ghost-btn" id="mdCancelBtn">취소</button>
+        <button class="primary-btn" id="mdConfirmBtn">삽입</button>
       </div>
     </div>
   </div>

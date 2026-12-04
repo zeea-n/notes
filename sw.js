@@ -1,4 +1,4 @@
-const CACHE_NAME = 'notes-pwa-v2';
+const CACHE_NAME = 'notes-pwa-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -12,7 +12,8 @@ const ASSETS = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512-maskable.png',
-  './icons/icon-512-splash.png'
+  './icons/icon-desktop-192.png',
+  './icons/icon-desktop-512.png'
 ];
 
 self.addEventListener('install', (event) => {

@@ -55,12 +55,14 @@ const importFile = document.getElementById('importFile');
 
 // Editor refs
 const editorBackdrop = document.getElementById('editorBackdrop');
+const editorModal = document.getElementById('editorModal');
 const editorCategory = document.getElementById('editorCategory');
 const editorPin = document.getElementById('editorPin');
 const editorTitle = document.getElementById('editorTitle');
 const editorWysiwyg = document.getElementById('editorWysiwyg');
 const editorDeleteBtn = document.getElementById('editorDeleteBtn');
 const editorSaveBtn = document.getElementById('editorSaveBtn');
+const editorFullscreenBtn = document.getElementById('editorFullscreenBtn');
 const editorCloseBtn = document.getElementById('editorCloseBtn');
 const editorToolbar = document.getElementById('editorToolbar');
 
@@ -70,6 +72,12 @@ const tableCols = document.getElementById('tableCols');
 const tableRows = document.getElementById('tableRows');
 const tableCancelBtn = document.getElementById('tableCancelBtn');
 const tableConfirmBtn = document.getElementById('tableConfirmBtn');
+
+// Markdown paste modal refs
+const mdModalBackdrop = document.getElementById('mdModalBackdrop');
+const mdPasteInput = document.getElementById('mdPasteInput');
+const mdCancelBtn = document.getElementById('mdCancelBtn');
+const mdConfirmBtn = document.getElementById('mdConfirmBtn');
 
 // Category modal refs
 const catModalBackdrop = document.getElementById('catModalBackdrop');
@@ -713,6 +721,17 @@ function populateCategorySelect(selectedName) {
   }
 }
 
+function applyEditorFullscreen() {
+  const isFs = Boolean(prefs.editorFullscreen);
+  editorModal.classList.toggle('fullscreen', isFs);
+  editorBackdrop.classList.toggle('editor-fs', isFs);
+  if (editorFullscreenBtn) {
+    editorFullscreenBtn.textContent = isFs ? '❐' : '⛶';
+    editorFullscreenBtn.title = isFs ? '창 모드로 축소' : '전체화면으로 확대';
+    editorFullscreenBtn.setAttribute('aria-label', editorFullscreenBtn.title);
+  }
+}
+
 function openEditor(noteId = null) {
   editingNoteId = noteId;
   const defaultCat = getCategoryObj(prefs.activeView)
@@ -735,6 +754,7 @@ function openEditor(noteId = null) {
     editorDeleteBtn.hidden = true;
   }
 
+  applyEditorFullscreen();
   editorBackdrop.hidden = false;
   editorTitle.focus();
 }
@@ -863,7 +883,7 @@ editorToolbar.addEventListener('click', (e) => {
 
   switch (btn.dataset.action) {
     case 'highlight':
-      // Bold renders with font-weight 600 + #F7FAFE highlight background via CSS
+      // Bold renders with font-weight 600 + #EDF6FA highlight background via CSS
       editorWysiwyg.focus();
       document.execCommand('bold', false, null);
       break;
@@ -891,14 +911,146 @@ editorToolbar.addEventListener('click', (e) => {
       tableModalBackdrop.hidden = false;
       tableCols.focus();
       break;
+    case 'md-paste':
+      saveSelection();
+      mdPasteInput.value = '';
+      mdModalBackdrop.hidden = false;
+      mdPasteInput.focus();
+      break;
   }
 });
 
-// Tab / Shift+Tab for nested lists inside WYSIWYG editor
+// Helper: find closest block element inside editorWysiwyg
+function getEditorBlock(node) {
+  let cur = node?.nodeType === 3 ? node.parentNode : node;
+  while (cur && cur !== editorWysiwyg) {
+    if (cur.nodeType === 1 && /^(P|DIV|LI|H2|H3|BLOCKQUOTE)$/.test(cur.tagName)) {
+      return cur;
+    }
+    cur = cur.parentNode;
+  }
+  return editorWysiwyg;
+}
+
+function getTextBeforeCursorInBlock(block, range) {
+  const preRange = document.createRange();
+  preRange.selectNodeContents(block);
+  preRange.setEnd(range.startContainer, range.startOffset);
+  return {
+    text: preRange.toString().replace(/\u00A0/g, ' '),
+    preRange
+  };
+}
+
+function applySubheadingBlock() {
+  document.execCommand('formatBlock', false, 'h2');
+  const afterSel = window.getSelection();
+  let cur = afterSel?.anchorNode;
+  while (cur && cur !== editorWysiwyg) {
+    if (cur.nodeType === 1 && cur.tagName === 'H2') {
+      cur.classList.add('subhead');
+      break;
+    }
+    cur = cur.parentNode;
+  }
+}
+
+// Keyboard shortcuts & live Markdown auto-formatting inside WYSIWYG editor
 editorWysiwyg.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
+
+  // Tab / Shift+Tab for nested lists
   if (e.key === 'Tab') {
     e.preventDefault();
     document.execCommand(e.shiftKey ? 'outdent' : 'indent', false, null);
+    return;
+  }
+
+  // Ctrl/Cmd + B: 강조 (Bold + #EDF6FA highlight)
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'b') {
+    e.preventDefault();
+    document.execCommand('bold', false, null);
+    return;
+  }
+
+  // Ctrl/Cmd + U: 밑줄
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'u') {
+    e.preventDefault();
+    document.execCommand('underline', false, null);
+    return;
+  }
+
+  const sel = window.getSelection();
+  if (!sel || !sel.isCollapsed || sel.rangeCount === 0) return;
+  const range = sel.getRangeAt(0);
+  if (!editorWysiwyg.contains(range.startContainer)) return;
+
+  const block = getEditorBlock(range.startContainer);
+  const inList = Boolean(block.closest && block.closest('li'));
+  const inTable = Boolean(block.closest && block.closest('table'));
+
+  // Space triggers: ## (소제목), - / * (목록), ' -' (하위목록), 1. (번호목록)
+  if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const { text: before, preRange } = getTextBeforeCursorInBlock(block, range);
+
+    if (before === '##' && !inList && !inTable) {
+      e.preventDefault();
+      preRange.deleteContents();
+      applySubheadingBlock();
+      return;
+    }
+
+    if ((before === '-' || before === '*') && !inList) {
+      e.preventDefault();
+      preRange.deleteContents();
+      document.execCommand('insertUnorderedList', false, null);
+      return;
+    }
+
+    if (/^\s+[-*]$/.test(before)) {
+      e.preventDefault();
+      preRange.deleteContents();
+      if (!inList) {
+        document.execCommand('insertUnorderedList', false, null);
+      }
+      document.execCommand('indent', false, null);
+      return;
+    }
+
+    if (before === '1.' && !inList) {
+      e.preventDefault();
+      preRange.deleteContents();
+      document.execCommand('insertOrderedList', false, null);
+      return;
+    }
+  }
+
+  // Enter trigger: --- (구분선)
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !inList && !inTable) {
+    const { text: before, preRange } = getTextBeforeCursorInBlock(block, range);
+    const fullText = (block.textContent || '').replace(/\u00A0/g, ' ').trim();
+    if (before.trim() === '---' && fullText === '---') {
+      e.preventDefault();
+      const hr = document.createElement('hr');
+      const p = document.createElement('p');
+      p.innerHTML = '<br>';
+
+      if (block !== editorWysiwyg) {
+        block.parentNode.insertBefore(hr, block);
+        block.parentNode.insertBefore(p, block);
+        block.remove();
+      } else {
+        preRange.deleteContents();
+        editorWysiwyg.appendChild(hr);
+        editorWysiwyg.appendChild(p);
+      }
+
+      const newRange = document.createRange();
+      newRange.setStart(p, 0);
+      newRange.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(newRange);
+    }
   }
 });
 
@@ -911,9 +1063,55 @@ editorWysiwyg.addEventListener('paste', (e) => {
 
 editorSaveBtn.addEventListener('click', saveEditor);
 editorDeleteBtn.addEventListener('click', deleteCurrentNote);
+editorFullscreenBtn?.addEventListener('click', () => {
+  prefs.editorFullscreen = !prefs.editorFullscreen;
+  localStorage.setItem(STORAGE_PREFS, JSON.stringify(prefs));
+  applyEditorFullscreen();
+});
 editorCloseBtn.addEventListener('click', closeEditor);
 editorBackdrop.addEventListener('click', (e) => {
   if (e.target === editorBackdrop) closeEditor();
+});
+
+// Markdown paste modal events
+function insertMarkdownFromModal() {
+  const raw = mdPasteInput.value;
+  mdModalBackdrop.hidden = true;
+  if (!raw || !raw.trim()) {
+    restoreSelection();
+    return;
+  }
+  const html = renderMarkdown(raw);
+  const isEmpty = !editorWysiwyg.textContent.trim() && !editorWysiwyg.querySelector('table, hr');
+  if (isEmpty && !savedRange) {
+    editorWysiwyg.innerHTML = `${html}<p><br></p>`;
+    editorWysiwyg.focus();
+  } else {
+    restoreSelection();
+    document.execCommand('insertHTML', false, `${html}<p><br></p>`);
+  }
+}
+
+mdCancelBtn.addEventListener('click', () => {
+  mdModalBackdrop.hidden = true;
+  restoreSelection();
+});
+mdConfirmBtn.addEventListener('click', insertMarkdownFromModal);
+mdModalBackdrop.addEventListener('click', (e) => {
+  if (e.target === mdModalBackdrop) {
+    mdModalBackdrop.hidden = true;
+    restoreSelection();
+  }
+});
+mdPasteInput.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    insertMarkdownFromModal();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    mdModalBackdrop.hidden = true;
+    restoreSelection();
+  }
 });
 
 // Table modal events
