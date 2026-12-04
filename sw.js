@@ -1,4 +1,4 @@
-const CACHE_NAME = 'notes-pwa-v1';
+const CACHE_NAME = 'notes-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const ASSETS = [
   './data.js',
   './markdown.js',
   './manifest.json',
+  './icons/favicon-32.png',
+  './icons/favicon-64.png',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512-maskable.png',
