@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Notes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Notes</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&family=Asta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/AstaSans/AstaSans.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Collapsible Sidebar (Global Search + Expandable TOC + Categories) -->
+    <aside class="sidebar" id="sidebar" aria-label="검색 및 목차">
+      <div class="sidebar-search-wrap">
+        <input type="search" id="globalSearchInput" class="sidebar-search" placeholder="전체 노트 검색..." autocomplete="off" />
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="사이드바 닫기">✕</button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav"></nav>
+
+      <div class="sidebar-footer">
+        <button class="ghost-btn" id="addCategoryBtn" title="새 분류 추가">+ 분류</button>
+        <button class="ghost-btn" id="syncModalBtn" title="구글드라이브 동기화 설정">동기화</button>
+        <button class="ghost-btn" id="exportBtn" title="JSON 백업">백업</button>
+        <button class="ghost-btn" id="importBtn" title="JSON 불러오기">불러오기</button>
+        <input type="file" id="importFile" accept=".json" hidden />
+        <div class="sync-status" id="syncStatus">로컬 저장</div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="toggleSidebarBtn" aria-label="목차 열기">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+              <line x1="2" y1="4" x2="14" y2="4" />
+              <line x1="2" y1="8" x2="14" y2="8" />
+              <line x1="2" y1="12" x2="14" y2="12" />
+            </svg>
+          </button>
+          <h1 class="topbar-title" id="topbarTitle">입시·시험정보</h1>
+          <button class="icon-btn sm-icon-btn" id="editCategoryBtn" title="분류 이름 변경 / 삭제" aria-label="분류 편집" hidden>✎</button>
+          <button class="mode-pill" id="viewModeToggleBtn" title="보기 방식 전환 (펼쳐보기 / 리스트)" hidden>펼쳐보기</button>
+        </div>
+
+        <div class="topbar-right">
+          <div class="font-ctrl" aria-label="글자 크기 조절">
+            <button class="font-btn" id="fontDecBtn" title="글자 작게">가-</button>
+            <span class="font-val" id="fontSizeLabel">12.5</span>
+            <button class="font-btn" id="fontIncBtn" title="글자 크게">가+</button>
+          </div>
+          <button class="primary-btn" id="newNoteBtn">+ 새 노트</button>
+        </div>
+      </header>
+
+      <main class="content" id="mainContent"></main>
+    </div>
+  </div>
+
+  <!-- WYSIWYG Editor Modal -->
+  <div class="modal-backdrop" id="editorBackdrop" hidden>
+    <div class="editor-modal" role="dialog" aria-modal="true" aria-label="노트 편집">
+      <div class="editor-header">
+        <div class="editor-header-left">
+          <select id="editorCategory" class="cat-select" aria-label="분류"></select>
+          <label class="pin-label">
+            <input type="checkbox" id="editorPin" />
+            <span>상단고정</span>
+          </label>
+        </div>
+        <div class="editor-header-right">
+          <button class="ghost-btn danger" id="editorDeleteBtn" hidden>삭제</button>
+          <button class="primary-btn" id="editorSaveBtn">저장</button>
+          <button class="icon-btn" id="editorCloseBtn" aria-label="닫기">✕</button>
+        </div>
+      </div>
+
+      <div class="editor-title-row">
+        <input type="text" id="editorTitle" class="editor-title-input" placeholder="제목을 입력하세요" />
+      </div>
+
+      <!-- Formatting + Logic Symbol Toolbar -->
+      <div class="editor-toolbar" id="editorToolbar">
+        <div class="toolbar-group">
+          <button type="button" class="tb-btn" data-action="subhead" title="소제목 (세로 바)">소제목</button>
+          <button type="button" class="tb-btn hl-btn" data-action="highlight" title="강조 (굵게 + 배경 하이라이트)">강조</button>
+          <button type="button" class="tb-btn" data-action="underline" title="밑줄">밑줄</button>
+          <button type="button" class="tb-btn" data-action="bullet" title="목록">• 목록</button>
+          <button type="button" class="tb-btn" data-action="subbullet" title="하위목록 (Tab)">↳ 하위</button>
+          <button type="button" class="tb-btn" data-action="ordered" title="번호목록">1. 번호</button>
+          <button type="button" class="tb-btn" data-action="table" title="표 삽입">표</button>
+        </div>
+        <div class="toolbar-divider"></div>
+        <div class="toolbar-group logic-group" aria-label="논리 기호">
+          <button type="button" class="tb-btn sym-btn" data-symbol="~" title="부정 (~)">~</button>
+          <button type="button" class="tb-btn sym-btn" data-symbol="∧" title="연언 (∧)">∧</button>
+          <button type="button" class="tb-btn sym-btn" data-symbol="∨" title="선언 (∨)">∨</button>
+          <button type="button" class="tb-btn sym-btn" data-symbol="→" title="조건 (→)">→</button>
+          <button type="button" class="tb-btn sym-btn" data-symbol="≡" title="동치 (≡)">≡</button>
+        </div>
+      </div>
+
+      <div class="editor-body">
+        <div
+          id="editorWysiwyg"
+          class="editor-wysiwyg md-body"
+          contenteditable="true"
+          spellcheck="false"
+          data-placeholder="내용을 입력하세요. (서식이 바로 적용됩니다)"
+        ></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table Insert Mini Modal -->
+  <div class="mini-modal-backdrop" id="tableModalBackdrop" hidden>
+    <div class="mini-modal" role="dialog" aria-modal="true" aria-label="표 크기 선택">
+      <div class="mini-modal-title">표 삽입</div>
+      <div class="table-size-row">
+        <label>열 <input type="number" id="tableCols" min="1" max="8" value="2" /></label>
+        <label>행 <input type="number" id="tableRows" min="1" max="15" value="3" /></label>
+      </div>
+      <div class="mini-modal-actions">
+        <button class="ghost-btn" id="tableCancelBtn">취소</button>
+        <button class="primary-btn" id="tableConfirmBtn">삽입</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Category Mini Modal -->
+  <div class="mini-modal-backdrop" id="catModalBackdrop" hidden>
+    <div class="mini-modal cat-modal" role="dialog" aria-modal="true" aria-label="분류 설정">
+      <div class="mini-modal-title" id="catModalTitle">새 분류 추가</div>
+      <input type="text" id="newCatName" class="mini-input" placeholder="분류 이름 (예: 논술, 오답노트)" />
+      <div class="mode-radio-group">
+        <label class="mode-radio">
+          <input type="radio" name="newCatMode" value="continuous" checked />
+          <span><strong>펼쳐보기</strong> — 클릭 한 번에 전체 내용 바로 표시</span>
+        </label>
+        <label class="mode-radio">
+          <input type="radio" name="newCatMode" value="list" />
+          <span><strong>리스트</strong> — 목록 + 상세 보기</span>
+        </label>
+      </div>
+      <label class="cat-expand-check">
+        <input type="checkbox" id="catDefaultExpanded" checked />
+        <span>사이드바 목차 기본 펼침</span>
+      </label>
+      <div class="mini-modal-actions">
+        <button class="ghost-btn danger" id="catDeleteBtn" style="margin-right:auto" hidden>삭제</button>
+        <button class="ghost-btn" id="catCancelBtn">취소</button>
+        <button class="primary-btn" id="catConfirmBtn">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Drive Sync Modal -->
+  <div class="mini-modal-backdrop" id="syncModalBackdrop" hidden>
+    <div class="mini-modal sync-modal" role="dialog" aria-modal="true" aria-label="구글드라이브 동기화">
+      <div class="mini-modal-title">구글드라이브 동기화</div>
+      <p class="sync-desc">Apps Script 웹 앱 URL과 비밀 키를 입력하면 모든 기기에서 자동 동기화됩니다.</p>
+      <input type="url" id="syncUrlInput" class="mini-input" placeholder="https://script.google.com/macros/s/.../exec" />
+      <input type="password" id="syncTokenInput" class="mini-input" placeholder="비밀 키 (SECRET_TOKEN)" />
+      <div class="sync-msg" id="syncModalMsg"></div>
+      <div class="mini-modal-actions">
+        <button class="ghost-btn danger" id="syncDisconnectBtn" style="margin-right:auto" hidden>연결 해제</button>
+        <button class="ghost-btn" id="syncCancelBtn">닫기</button>
+        <button class="ghost-btn" id="syncPullBtn">불러오기</button>
+        <button class="primary-btn" id="syncPushBtn">저장·연결</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
